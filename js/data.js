@@ -79,3 +79,14 @@ const PRODUCTS = [
 {"id":"b31","brand":"blankk","name":"White Boxy T-shirt","type":"T-shirts","price":550.0,"color":"white","sizes":[["S",true],["M",false],["L",false],["XL",false]],"imgs":["https://cdn.shopify.com/s/files/1/0656/7169/2455/files/FullSizeRender_58c20fdc-3c3d-469e-8ada-ad090fa35a79.jpg?width=900","https://cdn.shopify.com/s/files/1/0656/7169/2455/files/3_547e6780-6676-41d8-b955-b9646516172a.png?width=900","https://cdn.shopify.com/s/files/1/0656/7169/2455/files/5_0eff2649-b4b0-460b-b115-e8173bae1348.png?width=900","https://cdn.shopify.com/s/files/1/0656/7169/2455/files/8_ea08d218-07f1-4194-a0b2-a3723ac369f9.png?width=900"],"url":"https://blankk.site/products/white-t-shirt","cut":1},
 {"id":"b33","brand":"blankk","name":"Black Jacket, Cropped Fit","type":"Jackets","price":950.0,"color":"black","sizes":[["S",true],["M",true],["L",true]],"imgs":["https://cdn.shopify.com/s/files/1/0656/7169/2455/files/32.png?width=900","https://cdn.shopify.com/s/files/1/0656/7169/2455/files/blankk_2_1d3a235d-8b47-425b-9d69-c8847bfa2307.png?width=900","https://cdn.shopify.com/s/files/1/0656/7169/2455/files/31.png?width=900"],"url":"https://blankk.site/products/jacket"}
 ];
+
+// The brands, with the colours of their tiles
+const BRANDS = {
+  gelati: { name: 'Gelati', url: 'https://gelati.me', bg: '#cf0063', fg: '#ffd21f', line: 'A Cairo marketplace of small labels: colour, knitwear, tailoring and the Weirdo face.' },
+  sn2: { name: 'SN2 Studios', url: 'https://sn2studios.co', bg: '#ffd21f', fg: '#14093b', line: 'Washed leather, barrel denim and heavy zip-ups, under labels like Demente, Luis and Forms.' },
+  blankk: { name: 'Blankk', url: 'https://blankk.site', bg: '#1f3fd1', fg: '#ffffff', line: 'Plain on purpose: boxy tees, raglans, hoodies and raw denim.' },
+};
+
+// Quick way to find one product: productById['g56']
+const productById = {};
+PRODUCTS.forEach(product => { productById[product.id] = product; });
