@@ -95,6 +95,42 @@ app.get("/api/orders", (req, res) => {
   res.json(orders);
 });
 
+// UPDATE: change where an order is delivered
+app.put("/api/orders/:id", (req, res) => {
+  const { gov, address } = req.body || {};
+  if (!gov || !address) {
+    return res.status(400).send("gov and address are required");
+  }
+  const result = db.prepare("UPDATE orders SET governorate = ?, address = ? WHERE id = ?").run(gov, address, req.params.id);
+  if (!result.changes) {
+    return res.status(404).send("Order not found");
+  }
+  res.json({ id: Number(req.params.id), gov, address });
+});
+
+// DELETE: cancel an order and put its pieces back in stock
+app.delete("/api/orders/:id", (req, res) => {
+  const order = db.prepare("SELECT id FROM orders WHERE id = ?").get(req.params.id);
+  if (!order) {
+    return res.status(404).send("Order not found");
+  }
+
+  db.exec("BEGIN");
+  try {
+    const items = db.prepare("SELECT product_id, size, quantity FROM order_items WHERE order_id = ?").all(order.id);
+    for (const item of items) {
+      db.prepare("UPDATE product_sizes SET stock = stock + ? WHERE product_id = ? AND size = ?").run(item.quantity, item.product_id, item.size);
+    }
+    db.prepare("DELETE FROM order_items WHERE order_id = ?").run(order.id);
+    db.prepare("DELETE FROM orders WHERE id = ?").run(order.id);
+    db.exec("COMMIT");
+    res.status(204).end();
+  } catch {
+    db.exec("ROLLBACK");
+    res.status(500).send("The order could not be cancelled");
+  }
+});
+
 app.listen(3000, () => {
   console.log("Server running on http://localhost:3000");
 });

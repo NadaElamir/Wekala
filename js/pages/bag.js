@@ -137,11 +137,13 @@ async function placeOrder(event) {
   }
 
   lastOrder = {
+    id: order.id,
     number: 'WK-' + order.id,
     bag: state.bag,
     total: order.total,
     pay: form.pay,
     gov: form.gov,
+    address: form.address,
   };
   state.bag = [];
   saveState();
@@ -156,10 +158,60 @@ pages.order = function () {
       <p class="lead">${lastOrder.number}, ${formatPrice(lastOrder.total)}, ${lastOrder.pay}, to ${lastOrder.gov}. In the real shop, Wekala would now pass each brand its own part.</p>
     </section>
     <section class="wrap">
+      <form class="form" id="addressForm" novalidate>
+        <h2>Change delivery</h2>
+        <label class="field">Governorate<select name="gov">${GOVERNORATES.map(name => `<option${name === lastOrder.gov ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+        <label class="field">Street, building and flat<input name="address" value="${escapeHtml(lastOrder.address)}"></label>
+        <p class="err" id="orderError" role="alert"></p>
+        <button class="btn">Save new address</button>
+        <button class="btn line" type="button" id="cancelOrder">Cancel order</button>
+      </form>
+    </section>
+    <section class="wrap">
       ${groupByBrand(lastOrder.bag).map(group => `<h2 class="gap">${group.name} packs</h2>${group.lines.map(orderLine).join('')}`).join('')}
       <p class="gap"><a class="btn" href="#/shop">Keep shopping</a></p>
     </section>`;
+  $('#addressForm').onsubmit = updateOrder;
+  $('#cancelOrder').onclick = cancelOrder;
 };
+
+// Sends a change to the server. Returns true if it worked, or shows why not.
+async function changeOrder(method, body) {
+  $('#orderError').textContent = '';
+  try {
+    const response = await fetch('/api/orders/' + lastOrder.id, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return true;
+  } catch (error) {
+    $('#orderError').textContent = error instanceof TypeError ? 'The server is not answering. Try again.' : error.message;
+    return false;
+  }
+}
+
+async function updateOrder(event) {
+  event.preventDefault();
+  const form = Object.fromEntries(new FormData(event.target));
+  if (!form.address.trim()) {
+    $('#orderError').textContent = 'Enter the street, building and flat.';
+    return;
+  }
+  if (!await changeOrder('PUT', form)) return;
+  Object.assign(lastOrder, form);
+  pages.order();
+  toast('Address updated');
+}
+
+async function cancelOrder() {
+  if (!confirm('Cancel this order?')) return;
+  if (!await changeOrder('DELETE')) return;
+  lastOrder = null;
+  location.hash = '#/shop';
+  toast('Order cancelled');
+}
 
 function orderLine(line) {
   const product = productById[line.id];
