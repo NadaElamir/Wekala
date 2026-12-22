@@ -13,16 +13,27 @@ Open `index.html`. There is no build step. Extra gallery photos load from the br
 ## What is inside
 - Shop with search in English, Arabic and Franco ("بنطلون واسع", "jacket under 2000") and filters
 - Product pages with sizes and sold-out sizes as listed on 22 December 2026
-- 3D fitting room (WebGL): each brand photo is wrapped around a real 3D body, drag to turn, zoom to top or legs; or use your own photo (never leaves the device), or just the clothes; height, sizes, tucking, layers, spin with keep
+- 3D fitting room with 8 real 3D pieces (2 tees, 2 sweatshirts, 2 jackets, 2 jeans) on a 170 cm model: turn him all the way round, zip or open the jacket, spin a look. The piece you just picked is always visible: a new top takes the jacket off, with a button to put it back
 - Looks, five styling challenges with stars and ranks, saved pieces and looks
 - One bag and a demo checkout inside Wekala
 
+## How the 3D clothes were made
+1. `src/tryon/garm.py`: flat sizes in cm, and matching outline points on the brand photos
+2. `src/tryon/pattern.py`: cuts front and back patterns and prints the photos on them
+3. `src/tryon/sim.py`: sews the pieces and drops them on the model with our own cloth simulation (NVIDIA Warp)
+4. `src/tryon/export.py`: hides covered layers and bakes the shading for all 50 combinations into `img/tryon`
+5. `src/tryon/viewer.src.js`: the viewer (three.js, MIT), built into `js/tryon.js`
+
+The scripts need the cutouts, brand photos and model files, which are not in this repo.
+
 ## Files
-- `js/data.js` products; `js/search.js` search; `js/fit.js` placement and photo mode; `js/fit3d.js` 3D engine, built from `src/fit3d.src.js` with three.js (MIT); `js/app.js` pages
-- `img/fit3d` 3D bodies and garment textures
-- `img/fit` background-free product photos; `img/body` mannequins
+- `js/data.js` products; `js/search.js` search; `js/tryon.js` 3D viewer; `js/app.js` pages
+- `img/tryon` model, clothes and shading; `img/fit` background-free product photos
 
 ## Honest limits
-Only front photos are used, so the body turns part of the way, not all the way round. Garment size on the body is an estimate until brands send measurements in cm. The site has no server or real payment yet.
+- Only 8 pieces are in 3D, always shown in size M (34 in jeans) on one 170 cm man. Choosing another size changes the bag, not the picture.
+- Measured from the brands: Weirdo tee, both jackets, blue jeans. The grey jeans are assumed to share the blue pair's chart. The pink tee and both sweatshirts are estimates.
+- The pink tee has no back photo, so its back is made from the front. Sleeves under a jacket are not shown.
+- The site has no server or real payment yet.
 
-Mannequin mesh: MakeHuman (CC0). Fonts: Rakkas, Lalezar, Baloo Bhaijaan 2 (OFL).
+Model: Nathan by Renderpeople. Check its licence before making this repo or site public. Fonts: Rakkas, Lalezar, Baloo Bhaijaan 2 (OFL).
