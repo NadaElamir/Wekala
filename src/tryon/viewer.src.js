@@ -13,7 +13,7 @@ const once = {}, memo = (k, f) => once[k] ||= f().catch(e => { delete once[k]; t
 const texture = (k, src) => memo('t' + k, async () => { const i = new Image(); i.src = src; await i.decode(); const t = new THREE.Texture(i); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; });
 const points = n => memo('p' + n, async () => { const q = new Int16Array(bytes((await file(n)).p).buffer), o = new Float32Array(q.length); for (let i = 0; i < q.length; i += 3) { o[i] = q[i] / 18000; o[i + 1] = q[i + 2] / 18000; o[i + 2] = -q[i + 1] / 18000; } return o; });
 
-const cloth = (map, shine) => { const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, side: THREE.DoubleSide, roughness: shine ? .5 : .92, envMapIntensity: shine ? .8 : .55 });
+const cloth = (map, shine) => { const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, side: THREE.DoubleSide, roughness: shine ? .5 : .92, envMapIntensity: shine ? .7 : .5 });
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing) diffuseColor.rgb*=.5;'); }; return m; };
 async function model(id, bare) {
   const d = await file(id), t = await file(id + '_tex');
@@ -48,7 +48,7 @@ function build(m, P, shade) {
 let R, scene, cam, key;
 function start() {
   if (R) return; R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.02; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = .8; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); const p = new THREE.PMREMGenerator(R); scene.environment = p.fromScene(new RoomEnvironment(), .04).texture; cam = new THREE.PerspectiveCamera(20, 1, .5, 30);
   key = new THREE.DirectionalLight('#fff6ea', 2.1); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1.1, right: 1.1, top: 1.2, bottom: -1.2, near: .5, far: 8 }); key.shadow.bias = -.0006; key.shadow.normalBias = .012; key.shadow.radius = 5;
   scene.add(key, key.target); key.target.position.set(0, .85, 0);
@@ -62,7 +62,8 @@ const outfits = new Map();
 async function outfit(look, open) {
   const w = norm(look), j = w.layer && `${w.layer}_${open ? 1 : 0}`, name = [w.bottom, w.top, j].join('|');
   if (outfits.has(name)) { const o = outfits.get(name); outfits.delete(name); outfits.set(name, o); return o; }
-  const parts = [['body', 'body', 'body']]; if (w.bottom) parts.push(['bottom', w.bottom, w.bottom]); if (w.top) parts.push(['top', w.top, w.top + (j ? '_in' : '')]); if (j) parts.push(['layer', w.layer, j + (w.top ? '_' + w.top : '')]);
+  const thick = ['g9', 'g8'].includes(w.top);   // sweatshirts push the jacket out, tees fit inside it
+  const parts = [['body', 'body', 'body']]; if (w.bottom) parts.push(['bottom', w.bottom, w.bottom]); if (w.top) parts.push(['top', w.top, !j ? w.top : thick ? w.top + '_in' : w.top + '_' + j]); if (j) parts.push(['layer', w.layer, thick ? j + '_' + w.top : j]);
   const [shade, ...got] = await Promise.all([file(`c_${w.bottom ? 1 : 0}_${w.top || 0}_${j || 0}`), ...parts.map(async ([slot, id, pose]) => [slot, await model(id, w.top ? 1 : 0), await points(pose)])]);
   const g = new THREE.Group(); for (const [slot, m, p] of got) g.add(build(m, p, bytes(shade[slot])));
   outfits.set(name, g); if (outfits.size > 14) { const [k, old] = outfits.entries().next().value; outfits.delete(k); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.forEach(m => m.dispose()); } }); }

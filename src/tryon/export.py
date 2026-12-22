@@ -22,7 +22,7 @@ def undershirt(t,b,v):
     H,W=t.shape[:2];uv=np.c_[b.uv.reshape(-1,2)[:,0]*W,(1-b.uv.reshape(-1,2)[:,1])*H].reshape(-1,3,2);c=uv.mean(1).astype(int);z=b.v[b.tri].mean(1)
     hsv=cv2.cvtColor(cv2.GaussianBlur(t,(0,0),4),cv2.COLOR_BGR2HSV)[c[:,1].clip(0,H-1),c[:,0].clip(0,W-1)].astype(int)
     tee=(z[:,2]>.86)&(z[:,2]<1.52)&~((hsv[:,0]<22)&(hsv[:,1]>55))&(abs(z[:,0])<.36)
-    neck=(z[:,2]>1.44)&(z[:,2]<1.52)&(hsv[:,0]<22)&(hsv[:,1]>70)&(abs(z[:,0])<.08);cn=c[neck];sk=np.median(t[cn[:,1],cn[:,0]],0)
+    neck=(z[:,2]>1.44)&(z[:,2]<1.52)&(hsv[:,0]<22)&(hsv[:,1]>70)&(abs(z[:,0])<.08);cn=c[neck];sk=np.array([86.,128.,196.])  # measured on his neck
     m=np.zeros((H,W),'uint8')
     for q in uv[tee]: cv2.fillConvexPoly(m,q.round().astype(int),255)
     m=cv2.dilate(m,np.ones((13,13)));a=cv2.GaussianBlur(m,(0,0),3)[...,None]/255.
@@ -40,10 +40,13 @@ def mesh():
     put('body',dict(p=pos(v),**split(b.tri,uv.clip(0,1),np.zeros(len(b.tri),int))))
     for g in pattern.G:
         m=sim.load(g if g not in JK else g+'_0');put(g,dict(p=pos(m['x']) if g not in JK else '',**split(m['T'],m['tuv'].clip(0,1),m['side'])))
-        if g in TOPS: put(g+'_in',dict(p=pos(sim.load(g+'_in')['x'])))
+        if g in('g9','g8'): put(g+'_in',dict(p=pos(sim.load(g+'_in')['x'])))
+        if g in('g56','s17'):
+            for j in JK:
+                for o in(0,1):put(f'{g}_{j}_{o}',dict(p=pos(sim.load(f'{g}_{j}_{o}')['x'])))
     for j in JK:
         for o in(0,1):
-            for t in TOPS:n=f'{j}_{o}'+('_'+t if t else '');put(n,dict(p=pos(sim.load(n)['x'])))
+            for t in('','g9','g8'):n=f'{j}_{o}'+('_'+t if t else '');put(n,dict(p=pos(sim.load(n)['x'])))
 @wp.kernel
 def ao(m:wp.uint64,p:wp.array(dtype=wp.vec3),n:wp.array(dtype=wp.vec3),k:int,out:wp.array(dtype=float),esc:wp.array(dtype=int)):
     i=wp.tid();r=wp.rand_init(7,i);s=float(0.);e=int(0)
@@ -68,6 +71,7 @@ def near(m:wp.uint64,p:wp.array(dtype=wp.vec3),o:wp.array(dtype=wp.vec4)):
     i=wp.tid();q=wp.mesh_query_point_sign_normal(m,p[i],.05);o[i]=wp.vec4(9.,0.,0.,0.)
     if q.result: c=wp.mesh_eval_position(m,q.face,q.u,q.v);o[i]=wp.vec4(wp.length(c-p[i])*q.sign,c[0],c[1],c[2])
 wm=lambda P,T:wp.Mesh(points=wp.array(P.astype(np.float32),dtype=wp.vec3,device=D),indices=wp.array(T.ravel().astype(np.int32),dtype=int,device=D))
+inner=lambda t,j:t if not j else t+'_in' if t in('g9','g8') else t+'_'+j
 def combos():
     b=Body();bv=b.pose(sim.ARM,sim.LEG,sim.ELB);jn=sim.load('s35');worst=[]
     for bt in(0,1):
@@ -75,8 +79,8 @@ def combos():
             for j in ['']+[f'{q}_{o}' for q in JK for o in(0,1)]:
                 L=[('body',bv,b.tri)]
                 if bt:L.append(('bottom',jn['x'],jn['T']))
-                if t:m=sim.load(t+('_in' if j else ''));L.append(('top',m['x'],sim.bodypart(m) if j and t in('g9','g8') else m['T']))
-                if j:m=sim.load(j+('_'+t if t else ''));L.append(('layer',m['x'],m['T']))
+                if t:m=sim.load(inner(t,j));L.append(('top',m['x'],sim.bodypart(m) if j else m['T']))
+                if j:m=sim.load(j+('_'+t if t in('g9','g8') else ''));L.append(('layer',m['x'],m['T']))
                 P=np.vstack([l[1] for l in L]);o=np.cumsum([0]+[len(l[1]) for l in L]);T=np.vstack([l[2]+o[i] for i,l in enumerate(L)]);N=np.vstack([nrm(l[1],l[2]) for l in L])
                 M=wm(P,T);n=len(P);A=wp.zeros(n,dtype=float,device=D);E=wp.zeros(n,dtype=int,device=D)
                 wp.launch(ao,n,[M.id,wp.array(P,dtype=wp.vec3,device=D),wp.array(N,dtype=wp.vec3,device=D),160,A,E],device=D);A=A.numpy();E=E.numpy();r={}
@@ -87,8 +91,8 @@ def combos():
                         O=wp.zeros(len(l[1]),dtype=wp.vec4,device=D);wp.launch(near,len(l[1]),[wm(u[1],u[2]).id,wp.array(l[1],dtype=wp.vec3,device=D),O],device=D);O=O.numpy()
                         ed=cKDTree(u[1][edgeverts(u[2])]).query(O[:,1:])[0];h=(O[:,0]<.012)&(O[:,0]>-.03)&(abs(O[:,0])<9)&(ed>.02)
                         hid[o[i]:o[i+1]]|=h;pk=(O[:,0]>.001)&(O[:,0]<.02)&(ed<=.02)&(ed>.004);worst.append((int(pk.sum()),bt,t,j,l[0],u[0]))
-                if j and t in('g9','g8'):
-                    k=[l[0] for l in L].index('top');hid[o[k]:o[k+1]]|=abs(sim.load(t+'_in')['p'][:,0])>sim.SLEEVE
+                if j and t:
+                    k=[l[0] for l in L].index('top');hid[o[k]:o[k+1]]|=sim.under(sim.load(inner(t,j)))
                 sh=np.where(hid,0,np.clip(A**.8*255,1,255)).astype('uint8')
                 for i,l in enumerate(L):r[l[0]]=b64(sh[o[i]:o[i+1]])
                 put(f'c_{bt}_{t or 0}_{j or 0}',r)

@@ -36,11 +36,12 @@ def addv(x:wp.array(dtype=wp.vec3),o:wp.array(dtype=wp.vec3)):
 def lerpv(a:wp.array(dtype=wp.vec3),b:wp.array(dtype=wp.vec3),t:float,o:wp.array(dtype=wp.vec3)):
     i=wp.tid();o[i]=wp.lerp(a[i],b[i],t)
 @wp.kernel
-def coll(m:wp.uint64,x:wp.array(dtype=wp.vec3),xo:wp.array(dtype=wp.vec3),w:wp.array(dtype=float),vel:wp.array(dtype=wp.vec3),hard:wp.array(dtype=float),off0:float,mu:float,dt:float):
+def coll(m:wp.uint64,x:wp.array(dtype=wp.vec3),xo:wp.array(dtype=wp.vec3),w:wp.array(dtype=float),vel:wp.array(dtype=wp.vec3),hard:wp.array(dtype=float),gap:wp.array(dtype=float),off0:float,mu:float,dt:float):
     i=wp.tid()
     if w[i]==0.: return
     off=off0
     if off0<0. and hard[i]>0.: off=0.
+    if off0>0.: off=off+gap[i]
     p=x[i];q=wp.mesh_query_point_sign_normal(m,p,.12)
     if q.result:
         c=wp.mesh_eval_position(m,q.face,q.u,q.v);d=p-c;l=wp.length(d);n=wp.mesh_eval_face_normal(m,q.face)
@@ -60,6 +61,17 @@ def inside(m:wp.uint64,x:wp.array(dtype=wp.vec3),o:wp.array(dtype=wp.vec3)):
     if q.result: d=q.sign*wp.length(x[i]-wp.mesh_eval_position(m,q.face,q.u,q.v))
     o[i]=wp.vec3(d,0.,0.)
 @wp.kernel
+def inside_of(m:wp.uint64,x:wp.array(dtype=wp.vec3),ef:wp.array(dtype=float),skip:wp.array(dtype=float)):
+    i=wp.tid()
+    if skip[i]>0.: return
+    q=wp.mesh_query_point_sign_normal(m,x[i],.07)
+    if q.result:
+        a=wp.mesh_get_index(m,q.face*3);b=wp.mesh_get_index(m,q.face*3+1);c=wp.mesh_get_index(m,q.face*3+2)
+        if ef[a]+ef[b]+ef[c]>.5: return
+        p=wp.mesh_eval_position(m,q.face,q.u,q.v);d=p-x[i];l=wp.length(d);s=l*q.sign
+        if s>-.005:
+            n=wp.mesh_eval_face_normal(m,q.face);x[i]=x[i]-n*wp.min(s+.005,.0015)
+@wp.kernel
 def velo(x:wp.array(dtype=wp.vec3),xo:wp.array(dtype=wp.vec3),v:wp.array(dtype=wp.vec3),dt:float,vm:float):
     i=wp.tid();u=(x[i]-xo[i])/dt;l=wp.length(u)
     if l>vm: u=u*(vm/l)
@@ -78,7 +90,7 @@ def rest(m,shrink=1.):
         body=np.c_[x*shrink,p[:,1]];slv=ax+(q-t[:,None]*d)*(shrink-.04)+np.array([(shrink-1)*A_[0],0]);k=np.clip(t/.06+.5,0,1)[:,None];r=body*(1-k)+slv*k
         p=np.c_[r[:,0]*sg,r[:,1]]
     return p
-def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub=20,rec=False,verbose=True):
+def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub=20,rec=False,verbose=True,gap=0.,outer=None):
     """static: (verts,tris) already worn below. traj: moving inner layer {frames,tris}"""
     t0=time.time();m=pattern.build(id,h);g=pattern.G[id];jeans=g['kind']=='jeans';mt=MAT[id];b=Body()
     p=rest(m,shrink);n=len(p);tr=m['T'];sy=m['sy'];sd=cKDTree(m['p'][m['seam']]).query(m['p'])[0]
@@ -125,7 +137,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
     w=np.ones(n)
     if pins:w[m['neckv']]=0
     X=wp.array(x,dtype=wp.vec3,device=D);XO=wp.clone(X);V=wp.zeros_like(X);O=wp.zeros_like(X);W=wp.array(w,dtype=float,device=D)
-    PP=wp.array(np.c_[m['p'],np.zeros(n)],dtype=wp.vec3,device=D);SY=wp.array(sy,dtype=float,device=D);HD=wp.array((abs(m['p'][:,0])>.4).astype(float)*(0 if jeans or 'wr' not in g and 'jacket' not in g else 1),dtype=float,device=D);DS=wp.array(sd,dtype=float,device=D);hg=wp.HashGrid(64,64,64,device=D)
+    PP=wp.array(np.c_[m['p'],np.zeros(n)],dtype=wp.vec3,device=D);SY=wp.array(sy,dtype=float,device=D);GP=wp.array(gap*np.clip((.34-abs(m['p'][:,0]))/.06,0,1),dtype=float,device=D);HD=wp.array((abs(m['p'][:,0])>.4).astype(float)*(0 if jeans or 'wr' not in g and 'jacket' not in g else 1),dtype=float,device=D);DS=wp.array(sd,dtype=float,device=D);hg=wp.HashGrid(64,64,64,device=D)
     # collider key poses, 60 per second
     F=[int(t*60) for t in T];ease=lambda t:t*t*(3-2*t)
     def arm(fr):
@@ -141,6 +153,10 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
         return np.vstack(L).astype(np.float32)
     ct=[b.tri,st+len(b.v)]+([traj['t']+len(b.v)+len(sv)] if traj else [])
     cur=cv(0);M=wp.Mesh(points=wp.array(cur,dtype=wp.vec3,device=D),velocities=wp.zeros(len(cur),dtype=wp.vec3,device=D),indices=wp.array(np.vstack(ct).ravel().astype(np.int32),dtype=int,device=D))
+    if outer:
+        import export
+        ef=np.zeros(len(outer[0]));ef[export.edgeverts(outer[1])]=1;EF=wp.array(ef,dtype=float,device=D);SK=wp.array(under(m).astype(float),dtype=float,device=D)
+        OM=wp.Mesh(points=wp.array(outer[0],dtype=wp.vec3,device=D),indices=wp.array(outer[1].ravel().astype(np.int32),dtype=int,device=D))
     dt=1/60/sub;frames=[];th=.0075 if h>=1 else .0055
     A_=wp.array(cur,dtype=wp.vec3,device=D);tot=sum(F)
     for fr in range(tot):
@@ -155,7 +171,8 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
                 for c in range(len(off_)-1): wp.launch(dist,int(off_[c+1]-off_[c]),[X,W,ed,rr,aa,int(off_[c]),0],device=D)
             if s%2==0:
                 hg.build(X,th);wp.launch(selfc,n,[hg.id,X,PP,SY,DS,W,th,O],device=D);wp.launch(addv,n,[X,O],device=D)
-            wp.launch(coll,n,[M.id,X,XO,W,V,HD,off,mt['mu'],dt],device=D)
+            if outer and fr>F[0]+F[1]+20: wp.launch(inside_of,n,[OM.id,X,EF,SK],device=D)
+            wp.launch(coll,n,[M.id,X,XO,W,V,HD,GP,off,mt['mu'],dt],device=D)
             wp.launch(velo,n,[X,XO,V,dt,2.5],device=D)
         A_=B_;cur=nx
         if rec and arm(fr+1)>=42 and fr<F[0]+F[1] and (fr%2==0 or arm(fr)<42):frames.append((arm(fr+1),X.numpy()))
@@ -171,8 +188,11 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
             i=np.clip(np.searchsorted(a,t),1,len(a)-1);k=np.clip((t-a[i-1])/max(a[i]-a[i-1],1e-6),0,1);fs.append(frames[i-1][1]*(1-k)+frames[i][1]*k)
         fs[-1]=out;m['traj']=dict(f=fs,t=tr)
     return m
-SLEEVE=.36
-def bodypart(m): return m['T'][(abs(m['p'][m['T']][:,:,0])<SLEEVE).any(1)]
+def under(m):
+    """parts of a top that a jacket fully hides (sleeves): left out so they cannot snag"""
+    x=abs(m['p'][:,0]);y=m['p'][:,1]
+    return x>.36 if m['id'] in('g9','g8') else (x>.19)&(y>pattern.G[m['id']]['A'][1]/100-.01)
+def bodypart(m): return m['T'][~under(m)[m['T']].all(1)]
 def save(m,n): pickle.dump(m,open(f'../out/{n}.pkl','wb'))
 def load(n): return pickle.load(open(f'../out/{n}.pkl','rb'))
 if __name__=='__main__':
@@ -187,13 +207,13 @@ if __name__=='__main__':
             for o in(0,1):
                 save(run(q,static=J,open_=o),f'{q}_{o}')
                 for t in inn: save(run(q,static=J,traj=inn[t],open_=o),f'{q}_{o}_{t}')
-    elif a=='jackets':
+    elif a=='jackets':   # a jacket alone or over a tee: leave a small gap, then fit the tee inside
         j=load('s35');J=(j['x'],j['T'])
-        for t in('','g56','s17'):
-            tj=None
-            if t:m=run(t,static=J,shrink=.86,rec=True);tj=m.pop('traj')
-            for q in('s27','s3'):
-                for o in(0,1): save(run(q,static=J,traj=tj,open_=o),f'{q}_{o}'+('_'+t if t else ''))
+        for q in sys.argv[2:]:
+            for o in(0,1):
+                if 'keep' not in os.environ:save(run(q,static=J,open_=o,gap=.012),f'{q}_{o}')
+                k=load(f'{q}_{o}')
+                for t in('g56','s17'): save(run(t,static=J,shrink=.86,outer=(k['x'],k['T'])),f'{t}_{q}_{o}')
     elif a=='sweat':   # long sleeves under a jacket: only the jacket sleeve is modelled below the shoulder
         j=load('s35');J=(j['x'],j['T'])
         for t in('g9','g8'):
