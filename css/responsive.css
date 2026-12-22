@@ -2,7 +2,13 @@
 
 @media (max-width: 1180px) {
   .stage .say2 {
-    top: 66px;
+    max-width: 190px;
+    line-height: 1.25;
+  }
+  .zoom {
+    top: auto;
+    bottom: 76px;
+    flex-direction: column;
   }
   #nav {
     position: fixed;
