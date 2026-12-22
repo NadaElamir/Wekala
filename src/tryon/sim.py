@@ -79,7 +79,6 @@ def rest(m,shrink=1.):
 def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub=20,rec=False,verbose=True):
     """static: (verts,tris) already worn below. traj: moving inner layer {frames,tris}"""
     t0=time.time();m=pattern.build(id,h);g=pattern.G[id];jeans=g['kind']=='jeans';mt=MAT[id];b=Body()
-    if open_: m=pattern.unzip(m)
     p=rest(m,shrink);n=len(p);tr=m['T'];sy=m['sy'];sd=cKDTree(m['p'][m['seam']]).query(m['p'])[0]
     # start shape: puffed around the body
     x=np.zeros((n,3));th0=0
@@ -115,6 +114,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
             else: br.append((np.linalg.norm(p[o[0]]-p[o[1]]),1.))
             bd.append(o)
     bd=np.array(bd);br=np.array(br)
+    if len(m['zip']) and not open_:e=np.vstack([e,m['zip']]);r=np.r_[r,np.full(len(m['zip']),1e-4)]
     al=np.full(len(e),.02);ba=mt['b']*br[:,1]
     dist2=[(e,r,al),(bd,br[:,0],ba)]
     cols=[]
@@ -159,7 +159,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
         if rec and arm(fr+1)>=42 and fr<F[0]+F[1] and (fr%2==0 or arm(fr)<42):frames.append((arm(fr+1),X.numpy()))
     out=X.numpy()
     if not np.isfinite(out).all():print('NAN')
-    ln=np.linalg.norm(out[e[:,0]]-out[e[:,1]],axis=1)/r
+    ln=np.linalg.norm(out[e[:,0]]-out[e[:,1]],axis=1)/np.maximum(r,.002)
     print(id,'verts',n,'stretch p50/p99',np.percentile(ln,[50,99]).round(3),'z',out[:,2].min().round(3),out[:,2].max().round(3),'sec',round(time.time()-t0,1),flush=True)
     wp.launch(inside,n,[M.id,X,O],device=D);dep=O.numpy()[:,0];m['bad']=int((dep<-.004).sum());print('  inside body:',m['bad'],flush=True)
     m['x']=out;m['shrink']=shrink
@@ -174,5 +174,14 @@ def load(n): return pickle.load(open(f'../out/{n}.pkl','rb'))
 if __name__=='__main__':
     a=sys.argv[1]
     if a in('s35','s33'): save(run(a,T=(1.5,.5,2.0)),a)
+    elif a=='all':
+        j=load('s35');J=(j['x'],j['T']);inn={}
+        for t in('g56','s17','g9','g8'):
+            if 'jack' not in sys.argv: save(run(t,static=J),t)
+            m=run(t,static=J,shrink=.86,rec=True);tj=m.pop('traj');save(m,t+'_in');inn[t]=tj
+        for q in('s27','s3'):
+            for o in(0,1):
+                save(run(q,static=J,open_=o),f'{q}_{o}')
+                for t in inn: save(run(q,static=J,traj=inn[t],open_=o),f'{q}_{o}_{t}')
     else:
         j=load('s35');save(run(a,static=(j['x'],j['T'])),a)

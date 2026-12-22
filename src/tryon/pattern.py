@@ -9,6 +9,8 @@ def recut():
     im=cv2.imread('../photos/s33_1.img').astype(float);bg=np.median(im[:60].reshape(-1,3),0)
     m=(np.abs(cv2.GaussianBlur(im,(5,5),0)-bg).max(2)>14).astype('uint8');m=cv2.morphologyEx(m,3,np.ones((15,15)))
     c=max(cv2.findContours(m,0,1)[0],key=cv2.contourArea);m[:]=0;cv2.drawContours(m,[c],-1,1,-1);m=cv2.morphologyEx(m,2,np.ones((25,25)))
+    p=img('s17_1');k=np.zeros(p.shape[:2],'uint8');cv2.fillPoly(k,[np.array([(560,0),(560,60),(600,150),(660,205),(724,222),(800,205),(860,150),(895,60),(895,0)])],1)
+    H_,W_=k.shape;src=p[230:230+232].copy();q=p.copy();q[0:232][k[0:232]>0]=src[k[0:232]>0];q[...,3]=p[...,3];bl=cv2.GaussianBlur(k.astype(float),(0,0),6)[...,None];q=(p*(1-bl)+q*bl)*(1-0);q[k>0]=np.where(True,np.r_[0],0) if 0 else q[k>0];cv2.imwrite('../cutouts/s17_1b.png',np.dstack([q[...,:3],p[...,3]]).astype('uint8'))
     print('s33_1n area',m.mean(),cv2.boundingRect(c));cv2.imwrite('../cutouts/s33_1n.png',np.dstack([im,m*255]).astype('uint8'))
 def contour(im,er=6):
     a=(im[...,3]>200).astype('uint8');a=cv2.copyMakeBorder(a,1,1,1,1,0);a=cv2.erode(a,np.ones((2*er+1,)*2,'uint8'))
@@ -56,9 +58,9 @@ def build(id,h=1.0,scale=None):
     for side,nk in (('f',nf),('b',nb)):
         n=int(round(np.linalg.norm(np.diff(nk,axis=0),axis=1).sum()/h))+1
         H=[('neck',poly(nk,n)[::-1],np.linspace(1,0,n))]+half   # centre top -> T -> ... -> centre bottom
-        spec=g[side] if g[side]!='front' else g['f'];I=img(spec[0]);P=spec[1];c=contour(I);cxy=[]
-        im[side]=spec[0]
-        pts=[];uv=[];key=[]
+        spec=g[side] if g[side]!='front' else g['f'];P=spec[1]
+        im[side]=spec[0] if g[side]!='front' else spec[0]+'b'
+        I=img(im[side]);c=contour(I);pts=[];uv=[];key=[]
         mk=(lambda l:A(l,float))
         for sgn in (1,-1):
             # which image side: front view image right = +x ; back view image left = +x
@@ -98,6 +100,9 @@ def build(id,h=1.0,scale=None):
         lo,hi=uq.min(0),uq.max(0);gx=np.arange(0,hi[0],h);rows=np.arange(lo[1],hi[1],h*.866)
         gp=np.vstack([np.c_[np.r_[-(gx+(h/2 if r%2 else h))[::-1],gx+(h/2 if r%2 else h)],np.full(2*len(gx),y)] for r,y in enumerate(rows)]+[np.c_[np.zeros(len(rows)),rows][1::2]*1.0])
         gp=np.unique(np.round(gp,5),axis=0)
+        jk=g.get('jacket') and side=='f'
+        if jk:
+            ztop,zbot=nk[-1][1],g['H'][1];k=int((ztop-zbot)/(.9*h));cl=np.c_[np.zeros(k-1),np.linspace(zbot,ztop,k+1)[1:-1]];gp=np.vstack([gp[abs(gp[:,0])>.62*h],cl])
         gp=gp[path.contains_points(gp)];dense=[]
         for a,b in zip(lp,lp[1:]+[lp[0]]): dense+=[uq[a]*(1-t)+uq[b]*t for t in(0,.33,.66)]
         gp=gp[cKDTree(A(dense)).query(gp)[0]>.62*h]
@@ -107,7 +112,11 @@ def build(id,h=1.0,scale=None):
         # harmonic texture warp (displacement from best affine)
         N=len(allp);e=np.vstack([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]);M=sp.coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(N,N)).tocsr();M=((M+M.T)>0).astype(float)
         Lp=sp.diags(A(M.sum(1)).ravel())-M;nb_=len(uq);X=np.c_[allp,np.ones(N)];af=np.linalg.lstsq(X[:nb_],uvb,rcond=None)[0];d=uvb-X[:nb_]@af
-        di=sl.spsolve(Lp[nb_:,nb_:].tocsc(),-Lp[nb_:,:nb_]@d);U=X@af;U[:nb_]=uvb;U[nb_:]+=di
+        fx=np.arange(N)<nb_;Uf=np.zeros((N,2));Uf[:nb_]=uvb
+        if jk: # keep the zip straight
+            q=(abs(allp[:,0])<1e-4)&~fx;zt=A(spec[2][len(spec[2])//2]);zb=A(g['zip'],float);t=(allp[q,1]-zbot)/(ztop-zbot);Uf[q]=zb+(zt-zb)*t[:,None];fx|=q
+            j=np.where((abs(allp[:,0])<1e-4)&(np.arange(N)<nb_))[0];Uf[j[allp[j,1].argmin()]]=zb
+        U=X@af;D_=Uf-U;fr=~fx;U[fr]+=sl.spsolve(Lp[fr][:,fr].tocsc(),-Lp[fr][:,fx]@D_[fx]);U[fx]=Uf[fx]
         kt=[None]*len(uq)
         for a,b in zip(inv,key):
             if kt[a] is None or b[1] in('TB','BS','sl','ul','side','ins'):kt[a]=b[1]
@@ -123,15 +132,20 @@ def build(id,h=1.0,scale=None):
             dd,j=tr.query(p)
             if dd<1e-3:mp[i]=j;continue
         mp[i]=nf_+len(add);add.append(i)
-    P2=np.vstack([f['p'],b['p'][add]]);TT=np.vstack([f['T'],mp[b['T']][:,::-1]])
+    zp=np.zeros((0,2),int);P2=np.vstack([f['p'],b['p'][add]]);TT=np.vstack([f['T'],mp[b['T']][:,::-1]])
     side=np.r_[np.zeros(len(f['T'])),np.ones(len(b['T']))].astype(int)
     sy=np.r_[-np.ones(nf_),np.ones(len(add))];seam=np.zeros(len(P2),bool);seam[mp[mp<nf_]]=1;sy[seam]=0
     kk=f['k']+[b['k'][i] for i in add]
+    if g.get('jacket'): # split the front along the zip
+        z=np.where((abs(P2[:,0])<1e-4)&(sy<0))[0];o=len(P2);mpz={a:o+i for i,a in enumerate(z)};lf=(np.arange(len(TT))<len(f['T']))&(P2[TT].mean(1)[:,0]<0)
+        for i in np.where(lf)[0]:
+            for c in range(3):TT[i,c]=mpz.get(TT[i,c],TT[i,c])
+        P2=np.vstack([P2,P2[z]]);sy=np.r_[sy,sy[z]];seam=np.r_[seam,seam[z]];kk=kk+[kk[i] for i in z];zp=np.c_[z,o+np.arange(len(z))]
     sz={s:img(im[s]).shape[:2] for s in im}
     TU=np.concatenate([f['U'][f['T']]/[sz['f'][1],sz['f'][0]],b['U'][b['T']][:,::-1]/[sz['b'][1],sz['b'][0]]])
-    return dict(p=P2/100,T=TT,tuv=TU,side=side,sy=sy,seam=seam,k=np.array(kk,object),neckv=np.array(sorted({*f['nk'],*[mp[i] for i in b['nk']]})),im=im,id=id)
+    return dict(p=P2/100,T=TT,tuv=TU,side=side,sy=sy,seam=seam,k=np.array(kk,object),neckv=np.array(sorted({*f['nk'],*[mp[i] for i in b['nk']]})),im=im,id=id,zip=zp)
 if __name__=='__main__':
-    if 'recut' in sys.argv:recut()
+    if 'recut' in sys.argv:recut();sys.exit()
     tiles=[]
     for id in G:
         m=build(id);print(id,len(m['p']),len(m['T']))
