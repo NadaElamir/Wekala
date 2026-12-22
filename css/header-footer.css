@@ -104,3 +104,11 @@ footer nav {
   color: #d5cfee;
   font-size: 15px;
 }
+.team {
+  margin-bottom: 16px;
+  font-weight: 700;
+  color: var(--sun);
+}
+footer a:hover {
+  color: var(--sun);
+}
