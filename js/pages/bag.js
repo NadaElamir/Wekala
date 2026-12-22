@@ -1,4 +1,4 @@
-// Bag, checkout and order page. BACK END: placeOrder() is where the order should be sent to the server.
+// Bag, checkout and order page. placeOrder() sends the order to the server.
 
 const GOVERNORATES = ['Cairo', 'Giza', 'Alexandria', 'Qalyubia', 'Dakahlia', 'Sharqia', 'Gharbia', 'Other'];
 let lastOrder = null;
@@ -92,7 +92,7 @@ pages.checkout = function () {
           </fieldset>
           <p class="err" id="formError" role="alert"></p>
           <button class="btn">Place demo order</button>
-          <p class="note">These details stay on this page and are not saved.</p>
+          <p class="note">This demo saves these details in its own database.</p>
         </form>
         ${orderSummary('<a href="#/bag">Edit bag</a>')}
       </div>
@@ -108,20 +108,38 @@ function findMistake(form) {
   if (!form.address.trim()) return { field: 'address', message: 'Enter the street, building and flat.' };
 }
 
-function placeOrder(event) {
+async function placeOrder(event) {
   event.preventDefault();
-  const form = Object.fromEntries(new FormData(event.target));
+  const formElement = event.target;
+  const form = Object.fromEntries(new FormData(formElement));
   const mistake = findMistake(form);
   if (mistake) {
     $('#formError').textContent = mistake.message;
-    event.target.elements[mistake.field].focus();
+    formElement.elements[mistake.field].focus();
+    return;
+  }
+
+  const button = $('button', formElement);
+  button.disabled = true;
+  let order;
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, bag: state.bag }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    order = await response.json();
+  } catch (error) {
+    $('#formError').textContent = error instanceof TypeError ? 'The server is not answering. Try again.' : error.message;
+    button.disabled = false;
     return;
   }
 
   lastOrder = {
-    number: 'WK-' + String(Date.now()).slice(-6),
+    number: 'WK-' + order.id,
     bag: state.bag,
-    total: bagTotal(state.bag),
+    total: order.total,
     pay: form.pay,
     gov: form.gov,
   };
