@@ -94,7 +94,7 @@ V.saved = () => { main.innerHTML = `<section class="wrap"><h1>Saved</h1>${S.look
 
 /* fitting room */
 let token = 0, yaw = -.25, zoom = 'full', raf = 0;
-const stageOpt = () => ({ yaw, zoom, open: S.open, ...(innerWidth <= 820 && zoom === 'full' ? { k: 1.12, drop: .07 } : { drop: zoom === 'full' ? .05 : 0 }) });
+const stageOpt = () => ({ yaw, zoom, open: S.open, ...(innerWidth <= 820 && zoom === 'full' ? { k: 1.12, drop: .07 } : { k: zoom === 'full' ? 1.1 : 1, drop: zoom === 'full' ? .02 : 0 }) });
 const turn = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const c = $('#cv'); if (c) Tryon.spin(c, stageOpt()); }); };
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const glide = (to, ms = 520) => { const a = yaw, t0 = performance.now(), n = token; if (calm()) { yaw = to; return turn(); } const f = t => { if (n !== token || !$('#cv')) return; const p = Math.min(1, (t - t0) / ms); yaw = a + (to - a) * (1 - (1 - p) ** 3); Tryon.spin($('#cv'), stageOpt()); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
