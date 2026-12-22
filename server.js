@@ -51,6 +51,50 @@ app.get("/api/products/:id", (req, res) => {
   res.json(addDetails(product));
 });
 
+app.post("/api/orders", (req, res) => {
+  const { name, phone, gov, address, pay, bag } = req.body || {};
+  if (!name || !phone || !gov || !address || !pay || !Array.isArray(bag) || !bag.length) {
+    return res.status(400).send("name, phone, gov, address, pay and bag are required");
+  }
+
+  let total = 0;
+  for (const line of bag) {
+    const product = findProduct(String(line.id));
+    const row = db.prepare("SELECT stock FROM product_sizes WHERE product_id = ? AND size = ?").get(String(line.id), String(line.size));
+    if (!product || !row || !Number.isInteger(line.n) || line.n < 1) {
+      return res.status(400).send("Something in your bag is not valid");
+    }
+    if (row.stock < line.n) {
+      return res.status(400).send(`Only ${row.stock} left of ${product.name} in size ${line.size}`);
+    }
+    total += product.price * line.n;
+  }
+
+  db.exec("BEGIN");
+  try {
+    const order = db.prepare("INSERT INTO orders (name, phone, governorate, address, payment, total) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(name, phone, gov, address, pay, total);
+    for (const line of bag) {
+      db.prepare("INSERT INTO order_items (order_id, product_id, size, quantity, price) VALUES (?, ?, ?, ?, ?)")
+        .run(order.lastInsertRowid, line.id, line.size, line.n, findProduct(line.id).price);
+      db.prepare("UPDATE product_sizes SET stock = stock - ? WHERE product_id = ? AND size = ?").run(line.n, line.id, line.size);
+    }
+    db.exec("COMMIT");
+    res.status(201).json({ id: order.lastInsertRowid, total });
+  } catch {
+    db.exec("ROLLBACK");
+    res.status(500).send("The order could not be saved");
+  }
+});
+
+app.get("/api/orders", (req, res) => {
+  const orders = db.prepare("SELECT id, governorate, payment, total, created_at FROM orders").all();
+  for (const order of orders) {
+    order.items = db.prepare("SELECT product_id, size, quantity, price FROM order_items WHERE order_id = ?").all(order.id);
+  }
+  res.json(orders);
+});
+
 app.listen(3000, () => {
   console.log("Server running on http://localhost:3000");
 });

@@ -8,7 +8,7 @@ A multi-brand Egyptian clothing site: search every brand at once, try the real p
 **Unofficial student demo.** Not affiliated with Gelati, Blankk or SN2 Studios. Nothing is for sale. Product photos and names belong to those brands and need their written permission before any public launch.
 
 ## Run it
-Open `index.html`. There is no build step. Extra gallery photos load from the brands' servers, so they need internet; the fitting room works offline.
+You need Node.js 22.13 or newer. Run `npm install` once, then `node server.js`, and open http://localhost:3000. Extra gallery photos load from the brands' servers, so they need internet; the fitting room works offline.
 
 ## What is inside
 - Shop with search in English, Arabic and Franco ("بنطلون واسع", "jacket under 2000") and filters
@@ -38,13 +38,13 @@ The scripts need the cutouts, brand photos and model files, which are not in thi
 - Only 8 pieces are in 3D, always shown in size M (34 in jeans) on one 170 cm man. Choosing another size changes the bag, not the picture.
 - Measured from the brands: Weirdo tee, both jackets, blue jeans. The grey jeans are assumed to share the blue pair's chart. The pink tee and both sweatshirts are estimates.
 - The pink tee has no back photo, so its back is made from the front. Sleeves under a jacket are not shown.
-- The site has no server or real payment yet.
+- There is no login or real payment yet.
 
 Model: Nathan by Renderpeople. Check its licence before making this repo or site public. Fonts: Rakkas, Lalezar, Baloo Bhaijaan 2 (OFL).
 
 ## Where the back end connects
 
-There is no back end yet. Data is in `js/data.js` and in the browser's localStorage. These are the places to change:
+`js/load.js` gets the products and brands from the server, and `placeOrder()` sends the order to it. The bag, saved pieces and looks are still in the browser's localStorage. This was the plan:
 
 | Now | File | Suggested API |
 | --- | --- | --- |
