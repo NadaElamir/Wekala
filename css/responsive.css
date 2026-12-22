@@ -171,3 +171,18 @@
     transition: none !important;
   }
 }
+@media (max-width: 820px) {
+  footer nav a {
+    padding: 10px 0;
+  }
+}
+@media (max-width: 820px) {
+  .look .btn {
+    width: 100%;
+  }
+}
+@media (max-width: 820px) {
+  .gal .main {
+    aspect-ratio: 5 / 4;
+  }
+}
