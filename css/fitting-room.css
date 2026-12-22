@@ -1,0 +1,203 @@
+/* The 3D stage and the panel next to it */
+
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  min-height: calc(100vh - 72px);
+}
+.stage {
+  position: sticky;
+  top: 72px;
+  height: calc(100vh - 72px);
+  min-height: 520px;
+  overflow: hidden;
+}
+.zoom {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  display: flex;
+  background: #fff;
+  z-index: 1;
+}
+.zoom button {
+  border: 0;
+  background: none;
+  padding: 7px 13px;
+  font-weight: 700;
+}
+.zoom button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.stage .say2 {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  background: #fff;
+  padding: 4px 12px;
+  font-weight: 700;
+}
+.stage .say2:empty {
+  display: none;
+}
+.stage .bar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+}
+.bgs {
+  display: flex;
+  gap: 6px;
+}
+.sw {
+  width: 32px;
+  height: 32px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  padding: 0;
+}
+.sw[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.panel {
+  padding: 26px var(--pad) 50px 30px;
+}
+.panel h1 {
+  font-size: 46px;
+}
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 10px 0;
+}
+.seg button {
+  flex: 1 0 auto;
+  border: 1.5px solid var(--ink);
+  background: #fff;
+  padding: 9px 13px;
+  font-weight: 700;
+  margin-right: -1.5px;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.worn li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.worn img {
+  width: 52px;
+  height: 56px;
+  object-fit: contain;
+}
+.worn a {
+  font-weight: 700;
+  text-decoration: none;
+  line-height: 1.2;
+  display: block;
+}
+.worn small {
+  color: var(--mute);
+  font-size: 14px;
+}
+.worn select {
+  padding: 6px;
+  border: 1.5px solid var(--ink);
+  background: #fff;
+}
+.icon {
+  border: 0;
+  background: none;
+  padding: 8px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.icon[aria-pressed="true"] {
+  background: var(--sun);
+  text-decoration: none;
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0 28px;
+}
+.rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+  padding: 4px;
+}
+.rack button {
+  border: 0;
+  padding: 8px 8px 6px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.2;
+  background: #f3f1f8;
+}
+.rack img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.rack b {
+  display: block;
+  margin-top: 5px;
+}
+.rack button[aria-pressed="true"] {
+  background: var(--sun);
+}
+
+.hung {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  background: var(--sun);
+  font-weight: 600;
+}
+.hung img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+.hung span {
+  flex: 1;
+}
+.no3d {
+  position: absolute;
+  inset: auto 12px 12px;
+}
+.panel h2 {
+  margin-top: 26px;
+  margin-bottom: 10px;
+}
+.worn .none {
+  display: block;
+}
