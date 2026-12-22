@@ -32,12 +32,16 @@ header {
   transform: rotate(-2deg);
 }
 .word b {
-  font:
-    400 30px/1.15 Rakkas,
-    serif;
+  font-family: Rakkas, serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
 }
 .word i {
-  font: 400 22px/1 Lalezar;
+  font-family: Lalezar;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
   font-style: normal;
 }
 #nav {
@@ -76,21 +80,24 @@ header {
   font-weight: 700;
   padding: 0 18px;
 }
+/* yellow number, only shows when it is not empty */
 .hbtn span:not(:empty) {
   background: var(--sun);
   padding: 1px 8px;
   border-radius: 20px;
 }
 
+/* Footer */
 footer {
   background: var(--ink);
   color: #fff;
   padding: 46px var(--pad) 40px;
 }
 footer .big {
-  font:
-    400 clamp(34px, 6vw, 86px)/1.1 Rakkas,
-    serif;
+  font-family: Rakkas, serif;
+  font-size: clamp(34px, 6vw, 86px);
+  font-weight: 400;
+  line-height: 1.1;
   color: var(--sun);
 }
 footer nav {
