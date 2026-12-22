@@ -1,6 +1,9 @@
 /* Tablets (up to 1180px) and phones (up to 820px). Loaded last, so it wins. */
 
 @media (max-width: 1180px) {
+  .stage .say2 {
+    top: 66px;
+  }
   #nav {
     position: fixed;
     inset: auto 0 0;
