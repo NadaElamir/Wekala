@@ -191,7 +191,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
 def under(m):
     """parts of a top that a jacket fully hides (sleeves): left out so they cannot snag"""
     x=abs(m['p'][:,0]);y=m['p'][:,1]
-    return x>.36 if m['id'] in('g9','g8') else (x>.19)&(y>pattern.G[m['id']]['A'][1]/100-.01)
+    return (x>.19)&(y>pattern.G[m['id']]['A'][1]/100-.01)|(x>.30)
 def bodypart(m): return m['T'][~under(m)[m['T']].all(1)]
 def save(m,n): pickle.dump(m,open(f'../out/{n}.pkl','wb'))
 def load(n): return pickle.load(open(f'../out/{n}.pkl','rb'))
@@ -213,13 +213,6 @@ if __name__=='__main__':
             for o in(0,1):
                 if 'keep' not in os.environ:save(run(q,static=J,open_=o,gap=.012),f'{q}_{o}')
                 k=load(f'{q}_{o}')
-                for t in('g56','s17'): save(run(t,static=J,shrink=.86,outer=(k['x'],k['T'])),f'{t}_{q}_{o}')
-    elif a=='sweat':   # long sleeves under a jacket: only the jacket sleeve is modelled below the shoulder
-        j=load('s35');J=(j['x'],j['T'])
-        for t in('g9','g8'):
-            save(run(t,static=J),t)
-            m=run(t,static=J,shrink=.86,rec=True);tj=m.pop('traj');save(m,t+'_in');tj['t']=bodypart(m)
-            for q in('s27','s3'):
-                for o in(0,1): save(run(q,static=J,traj=tj,open_=o),f'{q}_{o}_{t}')
+                for t in os.environ.get('tops','g56 s17 g9 g8').split(): save(run(t,static=J,shrink=.86 if t in('g56','s17') else .82,outer=(k['x'],k['T'])),f'{t}_{q}_{o}')
     else:
         j=load('s35');save(run(a,static=(j['x'],j['T'])),a)

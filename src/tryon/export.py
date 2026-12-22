@@ -40,13 +40,12 @@ def mesh():
     put('body',dict(p=pos(v),**split(b.tri,uv.clip(0,1),np.zeros(len(b.tri),int))))
     for g in pattern.G:
         m=sim.load(g if g not in JK else g+'_0');put(g,dict(p=pos(m['x']) if g not in JK else '',**split(m['T'],m['tuv'].clip(0,1),m['side'])))
-        if g in('g9','g8'): put(g+'_in',dict(p=pos(sim.load(g+'_in')['x'])))
-        if g in('g56','s17'):
+        if g in TOPS:
             for j in JK:
                 for o in(0,1):put(f'{g}_{j}_{o}',dict(p=pos(sim.load(f'{g}_{j}_{o}')['x'])))
     for j in JK:
         for o in(0,1):
-            for t in('','g9','g8'):n=f'{j}_{o}'+('_'+t if t else '');put(n,dict(p=pos(sim.load(n)['x'])))
+            n=f'{j}_{o}';put(n,dict(p=pos(sim.load(n)['x'])))
 @wp.kernel
 def ao(m:wp.uint64,p:wp.array(dtype=wp.vec3),n:wp.array(dtype=wp.vec3),k:int,out:wp.array(dtype=float),esc:wp.array(dtype=int)):
     i=wp.tid();r=wp.rand_init(7,i);s=float(0.);e=int(0)
@@ -71,7 +70,7 @@ def near(m:wp.uint64,p:wp.array(dtype=wp.vec3),o:wp.array(dtype=wp.vec4)):
     i=wp.tid();q=wp.mesh_query_point_sign_normal(m,p[i],.05);o[i]=wp.vec4(9.,0.,0.,0.)
     if q.result: c=wp.mesh_eval_position(m,q.face,q.u,q.v);o[i]=wp.vec4(wp.length(c-p[i])*q.sign,c[0],c[1],c[2])
 wm=lambda P,T:wp.Mesh(points=wp.array(P.astype(np.float32),dtype=wp.vec3,device=D),indices=wp.array(T.ravel().astype(np.int32),dtype=int,device=D))
-inner=lambda t,j:t if not j else t+'_in' if t in('g9','g8') else t+'_'+j
+inner=lambda t,j:t+'_'+j if j else t
 def combos():
     b=Body();bv=b.pose(sim.ARM,sim.LEG,sim.ELB);jn=sim.load('s35');worst=[]
     for bt in(0,1):
@@ -80,7 +79,7 @@ def combos():
                 L=[('body',bv,b.tri)]
                 if bt:L.append(('bottom',jn['x'],jn['T']))
                 if t:m=sim.load(inner(t,j));L.append(('top',m['x'],sim.bodypart(m) if j else m['T']))
-                if j:m=sim.load(j+('_'+t if t in('g9','g8') else ''));L.append(('layer',m['x'],m['T']))
+                if j:m=sim.load(j);L.append(('layer',m['x'],m['T']))
                 P=np.vstack([l[1] for l in L]);o=np.cumsum([0]+[len(l[1]) for l in L]);T=np.vstack([l[2]+o[i] for i,l in enumerate(L)]);N=np.vstack([nrm(l[1],l[2]) for l in L])
                 M=wm(P,T);n=len(P);A=wp.zeros(n,dtype=float,device=D);E=wp.zeros(n,dtype=int,device=D)
                 wp.launch(ao,n,[M.id,wp.array(P,dtype=wp.vec3,device=D),wp.array(N,dtype=wp.vec3,device=D),160,A,E],device=D);A=A.numpy();E=E.numpy();r={}
