@@ -36,9 +36,11 @@ def addv(x:wp.array(dtype=wp.vec3),o:wp.array(dtype=wp.vec3)):
 def lerpv(a:wp.array(dtype=wp.vec3),b:wp.array(dtype=wp.vec3),t:float,o:wp.array(dtype=wp.vec3)):
     i=wp.tid();o[i]=wp.lerp(a[i],b[i],t)
 @wp.kernel
-def coll(m:wp.uint64,x:wp.array(dtype=wp.vec3),xo:wp.array(dtype=wp.vec3),w:wp.array(dtype=float),vel:wp.array(dtype=wp.vec3),off:float,mu:float,dt:float):
+def coll(m:wp.uint64,x:wp.array(dtype=wp.vec3),xo:wp.array(dtype=wp.vec3),w:wp.array(dtype=float),vel:wp.array(dtype=wp.vec3),hard:wp.array(dtype=float),off0:float,mu:float,dt:float):
     i=wp.tid()
     if w[i]==0.: return
+    off=off0
+    if off0<0. and hard[i]>0.: off=0.
     p=x[i];q=wp.mesh_query_point_sign_normal(m,p,.12)
     if q.result:
         c=wp.mesh_eval_position(m,q.face,q.u,q.v);d=p-c;l=wp.length(d);n=wp.mesh_eval_face_normal(m,q.face)
@@ -123,7 +125,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
     w=np.ones(n)
     if pins:w[m['neckv']]=0
     X=wp.array(x,dtype=wp.vec3,device=D);XO=wp.clone(X);V=wp.zeros_like(X);O=wp.zeros_like(X);W=wp.array(w,dtype=float,device=D)
-    PP=wp.array(np.c_[m['p'],np.zeros(n)],dtype=wp.vec3,device=D);SY=wp.array(sy,dtype=float,device=D);DS=wp.array(sd,dtype=float,device=D);hg=wp.HashGrid(64,64,64,device=D)
+    PP=wp.array(np.c_[m['p'],np.zeros(n)],dtype=wp.vec3,device=D);SY=wp.array(sy,dtype=float,device=D);HD=wp.array((abs(m['p'][:,0])>.4).astype(float)*(0 if jeans or 'wr' not in g and 'jacket' not in g else 1),dtype=float,device=D);DS=wp.array(sd,dtype=float,device=D);hg=wp.HashGrid(64,64,64,device=D)
     # collider key poses, 60 per second
     F=[int(t*60) for t in T];ease=lambda t:t*t*(3-2*t)
     def arm(fr):
@@ -153,7 +155,7 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
                 for c in range(len(off_)-1): wp.launch(dist,int(off_[c+1]-off_[c]),[X,W,ed,rr,aa,int(off_[c]),0],device=D)
             if s%2==0:
                 hg.build(X,th);wp.launch(selfc,n,[hg.id,X,PP,SY,DS,W,th,O],device=D);wp.launch(addv,n,[X,O],device=D)
-            wp.launch(coll,n,[M.id,X,XO,W,V,off,mt['mu'],dt],device=D)
+            wp.launch(coll,n,[M.id,X,XO,W,V,HD,off,mt['mu'],dt],device=D)
             wp.launch(velo,n,[X,XO,V,dt,2.5],device=D)
         A_=B_;cur=nx
         if rec and arm(fr+1)>=42 and fr<F[0]+F[1] and (fr%2==0 or arm(fr)<42):frames.append((arm(fr+1),X.numpy()))
@@ -169,6 +171,8 @@ def run(id,static=None,traj=None,shrink=1.,open_=False,h=1.0,T=(1.2,1.6,1.6),sub
             i=np.clip(np.searchsorted(a,t),1,len(a)-1);k=np.clip((t-a[i-1])/max(a[i]-a[i-1],1e-6),0,1);fs.append(frames[i-1][1]*(1-k)+frames[i][1]*k)
         fs[-1]=out;m['traj']=dict(f=fs,t=tr)
     return m
+SLEEVE=.36
+def bodypart(m): return m['T'][(abs(m['p'][m['T']][:,:,0])<SLEEVE).any(1)]
 def save(m,n): pickle.dump(m,open(f'../out/{n}.pkl','wb'))
 def load(n): return pickle.load(open(f'../out/{n}.pkl','rb'))
 if __name__=='__main__':
@@ -183,5 +187,19 @@ if __name__=='__main__':
             for o in(0,1):
                 save(run(q,static=J,open_=o),f'{q}_{o}')
                 for t in inn: save(run(q,static=J,traj=inn[t],open_=o),f'{q}_{o}_{t}')
+    elif a=='jackets':
+        j=load('s35');J=(j['x'],j['T'])
+        for t in('','g56','s17'):
+            tj=None
+            if t:m=run(t,static=J,shrink=.86,rec=True);tj=m.pop('traj')
+            for q in('s27','s3'):
+                for o in(0,1): save(run(q,static=J,traj=tj,open_=o),f'{q}_{o}'+('_'+t if t else ''))
+    elif a=='sweat':   # long sleeves under a jacket: only the jacket sleeve is modelled below the shoulder
+        j=load('s35');J=(j['x'],j['T'])
+        for t in('g9','g8'):
+            save(run(t,static=J),t)
+            m=run(t,static=J,shrink=.86,rec=True);tj=m.pop('traj');save(m,t+'_in');tj['t']=bodypart(m)
+            for q in('s27','s3'):
+                for o in(0,1): save(run(q,static=J,traj=tj,open_=o),f'{q}_{o}_{t}')
     else:
         j=load('s35');save(run(a,static=(j['x'],j['T'])),a)
