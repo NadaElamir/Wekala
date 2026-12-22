@@ -1,0 +1,106 @@
+/* Top bar, menu, search box and footer */
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 8px var(--pad);
+  background: var(--pink);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  flex: none;
+}
+.balaha {
+  width: 42px;
+  height: 55px;
+  transform: rotate(-8deg);
+  margin-right: -7px;
+  z-index: 1;
+}
+.word {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background: var(--sun);
+  padding: 3px 14px 1px;
+  transform: rotate(-2deg);
+}
+.word b {
+  font:
+    400 30px/1.15 Rakkas,
+    serif;
+}
+.word i {
+  font: 400 22px/1 Lalezar;
+  font-style: normal;
+}
+#nav {
+  display: flex;
+  gap: 20px;
+}
+#nav a,
+.hbtn {
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 8px 0;
+  border-bottom: 3px solid transparent;
+}
+#nav a:hover,
+#nav a[aria-current] {
+  border-color: var(--ink);
+}
+#find {
+  flex: 1;
+  display: flex;
+  max-width: 460px;
+  margin-left: auto;
+  background: #fff;
+}
+#find input {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 10px 14px;
+}
+#find button {
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  padding: 0 18px;
+}
+.hbtn span:not(:empty) {
+  background: var(--sun);
+  padding: 1px 8px;
+  border-radius: 20px;
+}
+
+footer {
+  background: var(--ink);
+  color: #fff;
+  padding: 46px var(--pad) 40px;
+}
+footer .big {
+  font:
+    400 clamp(34px, 6vw, 86px)/1.1 Rakkas,
+    serif;
+  color: var(--sun);
+}
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 20px 0;
+}
+.fine {
+  max-width: 80ch;
+  color: #d5cfee;
+  font-size: 15px;
+}
