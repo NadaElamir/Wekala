@@ -27,7 +27,11 @@ Open `index.html`. There is no build step. Extra gallery photos load from the br
 The scripts need the cutouts, brand photos and model files, which are not in this repo.
 
 ## Files
-- `js/data.js` products; `js/search.js` search; `js/tryon.js` 3D viewer; `js/app.js` pages
+- `index.html` the frame of the site: top bar, footer, and the list of files to load
+- `css/base.css` fonts, colours, buttons; `css/header-footer.css`; `css/pages.css`; `css/fitting-room.css`; `css/responsive.css` tablet and phone
+- `js/data.js` products and brands; `js/search.js` search; `js/store.js` outfit, bag and saved pieces; `js/helpers.js` shared tools and the product card
+- `js/pages/` one file per page; `js/app.js` reads the address and opens the right page
+- `js/tryon.js` the 3D viewer (built file, do not edit)
 - `img/tryon` model, clothes and shading; `img/fit` background-free product photos
 
 ## Honest limits
@@ -37,3 +41,15 @@ The scripts need the cutouts, brand photos and model files, which are not in thi
 - The site has no server or real payment yet.
 
 Model: Nathan by Renderpeople. Check its licence before making this repo or site public. Fonts: Rakkas, Lalezar, Baloo Bhaijaan 2 (OFL).
+
+## Where the back end connects
+
+There is no back end yet. Data is in `js/data.js` and in the browser's localStorage. These are the places to change:
+
+| Now | File | Suggested API |
+| --- | --- | --- |
+| `PRODUCTS` and `BRANDS` lists | `js/data.js` | `GET /api/products`, `GET /api/brands` |
+| `loadState()` and `saveState()` | `js/store.js` | `GET/POST/PUT/DELETE /api/bag`, `/api/wishlist`, `/api/looks` |
+| `placeOrder()` | `js/pages/bag.js` | `POST /api/orders` |
+
+The other files use the lists as soon as they load, so load the products before running them. The server must work out the total itself and never trust a price sent by the browser.
