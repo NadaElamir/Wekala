@@ -2,14 +2,32 @@
 
 Discussion: Wednesday 23 December 2026, 2:40 PM. Phase 2 is due the same day at 11:59 PM.
 
-| Person | Role | Phase 1 | Phase 2 |
-| --- | --- | --- | --- |
-| Youssef Ahmed | Front end | Pages, search, fitting room, bag (`js/`, `css/`) | Connect the pages to the API; technical overview of the front end |
-| Yousef Essam | Back end | Reviews the data the pages need (`js/data.js`) | Server, API, database, SQL file; how to run it |
-| Nada Elamir | Design, small HTML and CSS | Design Report: idea, users, roles, wireframes. Footer in `index.html` and `css/header-footer.css` | Implementation Report, with Yousef's database diagram |
-| Mariam Gamal | Design, small HTML and CSS | Design Report: colours, fonts, design decisions, screenshots. Phone and tablet sizes in `css/responsive.css` | Slides and user guide |
+Team rules and tasks for each person
+
+Youssef Shehata:
+1. Front end (pages, search, fitting room, bag or cart)
+2. Connect the front end with the API and Back-end after receiving it from Youssef Essam
+
+
+Youssef Essam:
+1. Back end and Server, API, database, SQL file 
+2. Work after receiving work from Youssef Shehata
+
+
+Nada Elamir
+1. Design parts of the HTML and CSS 
+2. Design report including: idea, users, roles, wireframes.
+3. Footer in `index.html` and `css/header-footer.css`
+
+
+Mariam Gamal:
+1. Design parts of the HTML and CSS as Nada
+2. Continue the design report, adding colours, fonts, design decisions and screenshots
+3. Phone and tablet sizes in `css/responsive.css`
+
 
 Everyone presents their own part, commits their own work from their own account, and can explain the rest.
+PLEASE READ THE COMMENTS MADE BY EVERYONE AND ASK ON THE GROUP IF YOU MISSED ANYTHING AND ATTEND THE MEETINGS
 
 ## Back end steps (Yousef Essam)
 
